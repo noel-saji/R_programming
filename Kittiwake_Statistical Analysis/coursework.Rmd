@@ -1,0 +1,407 @@
+## Question 1
+
+
+```{r}
+
+# Load the Observation data
+df_observation <- read.csv('Kittiwake_Observation.csv')
+
+#Summary of Observation Analysis fordawn, noon, mid noon and Dusk
+summary(df_observation)
+sapply(df_observation, sd)
+
+#Construct boxplots for observation_data
+boxplot(df_observation$dawn, df_observation$noon, df_observation$mid.afternoon, df_observation$dusk, names = c("Dawn", "Noon", "Mid-afternoon", "Dusk"), xlab = "Period of the Day", ylab = "Number of kittiwakes", col = c("blue", "brown", "red", "orange"))
+
+# Summary statistics
+num_days <- nrow(df_observation)  
+num_obs <- sum(df_observation)
+mean_obs <- mean(rowMeans(df_observation))
+sd_obs <- sd(rowMeans(df_observation))
+
+# Display the first few rows of the data
+head(df_observation)
+
+# Calculate mean and standard deviation of observations at dawn
+mean_dawn <- mean(df_observation$dawn)
+std_dawn <- sd(df_observation$dawn)
+
+# Calculate the standard error of the mean
+std_err_dawn <- std_dawn / sqrt(length(df_observation$dawn))
+
+# Degrees of freedom for the t-distribution
+df <- length(df_observation$dawn) - 1
+
+# Confidence interval
+confidence_level <- 0.99
+significance_level <- 1 - confidence_level
+
+#T - critical value, Since its a 2 tailed test we need to divide the Significance level by 2
+t_value <- qt(significance_level / 2, df)
+
+#Margin of error
+margin_of_error <- t_value * std_err_dawn
+
+# Construct the confidence interval
+confidence_interval <- c(mean_dawn + margin_of_error, mean_dawn - margin_of_error)
+
+# Display the results
+cat("Mean number of kittiwakes observed at dawn:", mean_dawn, "\n")
+cat("99% Confidence Interval:", confidence_interval, "\n")
+
+# Generate x values for the normal distribution curve
+x_values <- seq(mean_dawn - 3 * std_dawn, mean_dawn + 3 * std_dawn, length.out = 100)
+
+# Calculate y values (density) for the normal distribution curve
+y_values <- dnorm(x_values, mean = mean_dawn, sd = std_dawn)
+
+df_plot <- data.frame(x = x_values, y = y_values)
+
+# Plot the normal distribution curve
+normal_dist_plot <- ggplot(df_plot, aes(x = x, y = y)) +
+  geom_line(color = "blue", size = 2) +
+  geom_vline(xintercept = c(mean_dawn, confidence_interval[1], confidence_interval[2]),
+             linetype = c("dashed", "dashed", "dashed"),
+             color = c("red", "orange", "orange"),
+             size = 1.3,
+             ) +
+  labs(x = "Dawn Population", y = "Density") +
+  theme_minimal() +
+  # Add labels for lines
+  annotate("text", x = mean_dawn, y = 0.005, label = round(mean_dawn), color = "black", size = 4, vjust = 1) +
+  annotate("text", x = confidence_interval[1], y = 0.005, label = round(confidence_interval[1]), color = "black", size = 4, vjust = 1) +
+  annotate("text", x = confidence_interval[2], y = 0.005, label = round(confidence_interval[2]), color = "black", size = 4, vjust = 1)
+
+# Display the plot
+print(normal_dist_plot)
+
+```
+
+
+## Question 2
+
+```{r}
+
+#Loading historica data
+df_historical <- read.csv('Kittiwake_Historical.csv')
+
+# Renaming year column
+colnames(df_historical)[colnames(df_historical) == "X"] <- "Year"
+
+library(tidyr)
+
+# Convert the data to long format
+long_data <- pivot_longer(df_historical, cols = -Year, names_to = "Site", values_to = "Breeding")
+
+# Display the long-format data frame
+long_data
+
+# Create a contingency table
+contingency_table <- xtabs(Breeding ~ Year + Site, data = long_data)
+
+# Display the contingency table
+cat("\n")
+print(contingency_table)
+
+year_breeding_pair<-rowSums(contingency_table)  # Observed Breeding pair frequencies for each year.
+site_breeding_pair<-colSums(contingency_table)  # Observed Breeding pair frequencies for each Sites.
+N<-sum(contingency_table) # Total number of Breeding pairs
+expected<-year_breeding_pair%*%t(site_breeding_pair)/N # matrix multiplication to compute the expected number in each category.
+
+rownames(expected)=df_historical$Year #c(2000,2004,2008,2012,2016,2020)
+cat("\n\nExpected values\n\n")
+expected
+
+#Finding Chi-square value between Expected and Observed
+chi_test<-sum((contingency_table - expected)^2/expected)
+cat("\n\nChi square value =",chi_test)
+
+# Degrees of freedom (df)
+degrees_of_freedom <- 20 #  (num_rows-1) * (num_cols-1)
+
+# Significance level (alpha)
+alpha <- 0.05  
+
+#Chi square critical value
+chi_critical_value <- qchisq(1 - alpha, df = degrees_of_freedom)
+cat("\nChi square Critical value =",chi_critical_value)
+```
+Chi Square value < Chi square critical value, so we don't reject Null Hypothesis
+
+
+```{r}
+# IN order to find estimate for number of breeding pairs at site Site E in 2009 we use linear interpolation.
+
+  target_year <- 2009
+  x1 <- max(df_historical$Year[df_historical$Year <= target_year])
+  x2 <- min(df_historical$Year[df_historical$Year >= target_year])
+  y1 <- df_historical$Site.E[df_historical$Year == x1]
+  y2 <- df_historical$Site.E[df_historical$Year == x2]
+  pred <- round(y1 + (target_year-x1) * (y2-y1)/(x2-x1)) # Predicted value for Site E for year 2009
+  
+  
+# Plot data
+library(ggplot2)
+ggplot(df_historical, aes(x = Year)) + 
+  geom_point(aes(y = Site.E, color = "Site E")) +
+  geom_line(aes(y = Site.E, color = "Site E")) + 
+  scale_x_continuous("Year") +
+  scale_y_continuous("Breeding Pairs") +
+  labs(title="Kittiwake Breeding Pairs Over Time for Site E",) +
+  annotate("point", x = 2009, y = pred, color="black", size=3) +
+  theme_classic()
+
+pred
+```
+
+
+
+## Question 3
+
+```{r}
+
+df_measurement <- read.csv('Kittiwake_Measurement.csv')
+df_measurement
+
+# a) Visual summary of the data
+ggplot(df_measurement, aes(x = Sub.species, y = Weight)) + 
+  geom_boxplot() +
+  labs(title = "Weight by Sub-Species",
+       x = "Sub-Species",
+       y = "Weight (g)")
+
+ggplot(df_measurement, aes(x = Sub.species, y = Wingspan)) + 
+  geom_boxplot() +
+  labs(title = "Wingspan by Sub-Species",
+       x = "Sub-Species",
+       y = "Wingspan (cm)")
+
+ggplot(df_measurement, aes(x = Sub.species, y = Culmen)) + 
+  geom_boxplot() +
+  labs(title = "Culmen Length by Sub-Species",
+       x = "Sub-Species",
+       y = "Culmen Length (mm)")
+       
+# Scatterplots of wingspan vs culmen length
+ggplot(df_measurement, aes(x = Wingspan, y = Culmen)) +
+  geom_point(aes(color = Sub.species)) +
+  labs(title = "Wingspan vs Culmen Length",
+       x = "Wingspan (cm)",  
+       y = "Culmen Length (mm)")
+
+# b) Test for independence of wing span and culmen length for each sub-species
+
+# Creating separate dataframe for Black-legged and Red-Leeged birds
+black_legged <- df_measurement[df_measurement$Sub.species == "Black-legged",]
+red_legged <- df_measurement[df_measurement$Sub.species == "Red-legged",]
+
+#independence_test <- cor.test(df_measurement$Wingspan, df_measurement$Culmen, method = "pearson")
+independence_test_black <- cor.test(black_legged$Wingspan, black_legged$Culmen, method = "pearson")
+independence_test_red <- cor.test(red_legged$Wingspan, red_legged$Culmen, method = "pearson")
+
+
+print(independence_test_black)
+print(independence_test_red)
+
+
+```
+
+```{r}
+
+# c) Test for difference in weights of birds between sub-species
+
+# Creating separate dataframe for Black-legged and Red-Legged birds
+black_legged <- df_measurement[df_measurement$Sub.species == "Black-legged",]
+red_legged <- df_measurement[df_measurement$Sub.species == "Red-legged",]
+
+
+weight_test <- t.test(black_legged$Weight, red_legged$Weight)
+print(weight_test)
+
+weight_test_var <- t.test(black_legged$Weight, red_legged$Weight, var.equal = TRUE)
+print(weight_test_var)
+
+# d) Test for overall difference between sub-species
+wingspan_test <- t.test(black_legged$Wingspan, red_legged$Wingspan, var.equal = TRUE)
+print(wingspan_test)
+culmen_test <- t.test(black_legged$Culmen, red_legged$Culmen, var.equal = TRUE)
+print(culmen_test)
+
+```
+
+```{r}
+pvalues<-rep(NA,3) # create a blank vector to store p values
+
+#Storing each pair value of T test
+pvalues[1]<-t.test(black_legged$Weight, red_legged$Weight, var.equal = TRUE)$p.value # test each pair of conditions...
+pvalues[2]<-t.test(black_legged$Wingspan, red_legged$Wingspan, var.equal = TRUE)$p.value
+pvalues[3]<-t.test(black_legged$Culmen, red_legged$Culmen, var.equal = TRUE)$p.value
+
+plot(pvalues,xlab="Features of Subspecies",ylab="p-value", ylim = c(0, 0.35), xlim = c(0.75,3.5)) # plot the p values
+abline(h=0.05,col="red") # add horizontal line at 0.05, coloured red
+
+# Add labels to the points
+text(1:3, pvalues, labels=tvalues, pos=3, col="darkgreen",cex.lab = 0.1)
+
+```
+
+```{r}
+
+#Bonferroni Test for 5% Significance level
+m<-length(pvalues) # number of tests
+bonferroni_pvalue <- 0.05/m
+
+#Plotting the p values to adjusted p-values
+plot(pvalues,xlab="Features of Subspecies",ylab="p-value", ylim = c(0, 0.35), xlim = c(0.75,3.5)) # plot the p values
+abline(h=0.05/m,col=2) # add horizontal line at 0.05/m
+
+# Add labels to the points
+text(1:3, pvalues, labels=tvalues, pos=3, col="darkgreen",cex.lab = 0.1)
+
+#Adjusted Bonferroni value
+cat("Adjusted p value after Bonferroni correction = ",bonferroni_pvalue)
+```
+
+
+```{r}
+
+#Bonferroni Test for 1% Significance level
+m<-length(pvalues) # number of tests
+bonferroni_pvalue <- 0.01/m
+
+#Plotting the p values to adjusted p-values
+plot(pvalues,xlab="Features of Subspecies",ylab="p-value", ylim = c(0, 0.35), xlim = c(0.75,3.5)) # plot the p values
+abline(h=0.01/m,col=2) # add horizontal line at 0.05/m
+
+# Add labels to the points
+text(1:3, pvalues, labels=tvalues, pos=3, col="darkgreen",cex.lab = 0.1)
+
+#Adjusted Bonferroni value
+cat("Adjusted p value after Bonferroni correction = ",bonferroni_pvalue)
+```
+
+
+
+## Question 4
+
+```{r}
+#Loading the location Dataset
+df_location <- read.csv('Kittiwake_Location.csv')
+df_location
+
+model<-lm(Breeding.pairs~.,data=df_location) # Fit a linear model with Brreding pair as the response variable and everything else as a covariate
+bestmodel<-step(model) # Try removing each covariate in turn. Stop when no further reduction in AIC can be found
+print("\n")
+summary(bestmodel) # Display a summary of the model with the lowest AIC
+
+```
+
+```{r}
+
+#Model for all features
+model_all <- lm(Breeding.pairs ~ Summer.temp + sandeel + cliff.height + Coast.direction, 
+            data=df_location)
+
+#model excluding Coastal direction
+model_exclude_coast <- lm(Breeding.pairs ~ Summer.temp + sandeel + cliff.height , 
+            data=df_location)
+
+#model including Summer temperature and Cliff height
+model_temp_cliff <- lm(Breeding.pairs ~ Summer.temp + cliff.height , 
+            data=df_location)
+
+#model excluding cliff heighrt
+model_exclude_cliff <- lm(Breeding.pairs ~ Summer.temp + sandeel + Coast.direction, 
+            data=df_location)
+
+#model including only cliff height
+model_height <- lm(Breeding.pairs ~ cliff.height , 
+            data=df_location)
+
+#Summary of all models ran
+cat("\nModel for all features\n")
+summary(model_all)
+cat("\nModel excluding Coastal direction")
+summary(model_exclude_coast)
+cat("\nModel including Summer temperature and Cliff height")
+summary(model_temp_cliff)
+summary(model_exclude_cliff)
+summary(model_height)
+
+```
+
+
+
+```{r}
+
+
+# a) Linear model excluding Coastal Direction
+model <- lm(Breeding.pairs ~ Summer.temp + sandeel + cliff.height , 
+            data=df_location)
+
+# b) Log model
+logmodel <- lm(log(Breeding.pairs) ~ Summer.temp + sandeel + cliff.height ,
+               data=df_location)
+
+# 4c) Compare linear models
+par(mfrow=c(2,2)) 
+
+# Base linear model 
+plot(model)
+plot(logmodel)
+
+
+# 4d) Summary and interpretation
+summary(logmodel)
+
+#R Squared value is more for log model than the linear regression one
+
+# All covariates significant
+# Higher temp, sandeel, and cliff height (log scale)
+# associated with higher breeding pairs
+# Coastal direction also a significant factor
+# Model fits reasonably well - R2 = 0.86
+
+# e) Prediction 
+newdata <- data.frame(Summer.temp=21.4, sandeel=0.67, 
+                      cliff.height=3.22, Coast.direction="North")
+                      
+pred_value <- predict(logmodel, newdata,interval="confidence",level = 0.98)
+pred_value[2]
+cat("Predicted Confidence interval lies between ",round(exp(pred_value[2])), "and ", round(exp(pred_value[3])))
+```
+
+There does not appear to be any clear trend upwards or downwards. The residuals are scattered around the zero line rather randomly.
+
+However, the key issue is that the variance does seem to increase for larger fitted values. The spread of residuals increases in the right half of the plot. So there is an issue with non-constant variance (heteroscedasticity).
+
+Additionally, the log transformed model still shows a "better behaved" residual plot with the residuals uniformly scattered around zero across the entire range of fitted values.
+
+The non-constant variance and better diagnostic plots for the log model remain valid reasons for its use over the raw linear model
+
+
+
+
+```{r}
+
+# Model with all predictors  
+model <- lm(Breeding.pairs ~  cliff.height, data=df_location)
+             
+# Predicted values         
+predicted <- model$fitted.values  
+
+# Plot observed vs predicted
+plot(df_location$Breeding.pairs, predicted)
+abline(0,1, col="red")
+
+
+```
+
+```
+
+
+
+
+
+
+
