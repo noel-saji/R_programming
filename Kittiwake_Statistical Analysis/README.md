@@ -1,4 +1,4 @@
-### 🦅 **Statistical Analysis of Kittiwake gulls**
+## 🦅 **Statistical Analysis of Kittiwake gulls**
 
 This project involves a comprehensive statistical analysis of four datasets regarding black-legged and red-legged kittiwake gulls. The following objectives will be addressed:
 
@@ -10,4 +10,3 @@ This project involves a comprehensive statistical analysis of four datasets rega
 
 *   **🏠 Predictive Modeling**: Finally, the **Location data** will be used to develop and compare **linear models** (including logarithmic transformations) to predict breeding pair numbers. This will culminate in a **98% confidence interval** prediction for a specific site based on environmental covariates such as sandeel concentration and cliff height.
 
-The final report will be delivered with a professional structure, clearly stated modelling assumptions, and rigorous hypothesis testing to ensure academic accuracy.
